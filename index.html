@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>水质检测实验室系统</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="header-left">
+        <h1>水质检测实验室系统</h1>
+        <span class="version">v3.0.0</span>
+      </div>
+      <div class="header-right">
+        <div class="connection-status" id="connectionStatus">
+          <span class="status-indicator disconnected"></span>
+          <span class="status-text">未连接</span>
+        </div>
+        <span class="reconnect-info hidden" id="reconnectInfo"></span>
+        <div class="template-selector">
+          <select id="quickTemplateSelect" class="header-select">
+            <option value="">选择检测模板</option>
+          </select>
+        </div>
+        <div class="current-experiment" id="currentExperiment">
+          <span>当前实验: </span>
+          <span class="exp-name">未选择</span>
+        </div>
+        <div class="data-counter">
+          <span>采集: </span>
+          <span id="dataCount">0</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-content">
+      <aside class="sidebar">
+        <div class="nav-tabs">
+          <button class="nav-tab active" data-panel="connect">连接</button>
+          <button class="nav-tab" data-panel="instrument">仪器</button>
+          <button class="nav-tab" data-panel="template">模板</button>
+          <button class="nav-tab" data-panel="experiment">实验</button>
+        </div>
+
+        <div class="nav-panel" id="connect-panel">
+          <div class="sidebar-section">
+            <h3>设备连接</h3>
+            <div class="connection-tabs">
+              <button class="tab-btn active" data-tab="serial">串口</button>
+              <button class="tab-btn" data-tab="tcp">网口</button>
+              <button class="tab-btn" data-tab="simulate">模拟</button>
+            </div>
+            
+            <div class="tab-content" id="serial-tab">
+              <div class="form-group">
+                <label>串口选择</label>
+                <select id="serialPortSelect">
+                  <option value="">请选择串口</option>
+                </select>
+                <button class="btn-sm" id="refreshPorts">刷新</button>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>波特率</label>
+                  <select id="baudRate">
+                    <option value="9600">9600</option>
+                    <option value="19200">19200</option>
+                    <option value="38400">38400</option>
+                    <option value="57600">57600</option>
+                    <option value="115200" selected>115200</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary full-width" id="connectSerial">连接串口</button>
+            </div>
+
+            <div class="tab-content hidden" id="tcp-tab">
+              <div class="form-group">
+                <label>IP地址</label>
+                <input type="text" id="tcpHost" placeholder="192.168.1.100" value="127.0.0.1">
+              </div>
+              <div class="form-group">
+                <label>端口</label>
+                <input type="number" id="tcpPort" placeholder="502" value="502">
+              </div>
+              <button class="btn btn-primary full-width" id="connectTcp">连接网口</button>
+            </div>
+
+            <div class="tab-content hidden" id="simulate-tab">
+              <p class="hint">模拟模式用于测试，将自动生成模拟数据</p>
+              <div class="form-group">
+                <label>采集间隔(ms)</label>
+                <input type="number" id="simulateInterval" value="2000" min="500" max="60000" step="100">
+              </div>
+              <button class="btn btn-success full-width" id="startSimulate">开始模拟</button>
+            </div>
+
+            <button class="btn btn-danger full-width mt-10 hidden" id="disconnectBtn">断开连接</button>
+          </div>
+        </div>
+
+        <div class="nav-panel hidden" id="instrument-panel">
+          <div class="sidebar-section">
+            <div class="section-header-inline">
+              <h3>仪器设备管理</h3>
+              <button class="btn-sm btn-primary" id="addInstrumentBtn">+</button>
+            </div>
+            <div class="instrument-filter">
+              <select id="instrumentGroupFilter" class="small-select">
+                <option value="">全部分组</option>
+              </select>
+            </div>
+            <div class="instrument-list" id="instrumentList">
+            </div>
+          </div>
+        </div>
+
+        <div class="nav-panel hidden" id="template-panel">
+          <div class="sidebar-section">
+            <div class="section-header-inline">
+              <h3>参数模板</h3>
+              <button class="btn-sm btn-primary" id="addTemplateBtn">+</button>
+            </div>
+            <div class="template-list" id="templateList">
+            </div>
+          </div>
+        </div>
+
+        <div class="nav-panel hidden" id="experiment-panel">
+          <div class="sidebar-section">
+            <div class="section-header-inline">
+              <h3>实验管理</h3>
+              <button class="btn-sm btn-primary" id="newExperiment">+</button>
+            </div>
+            <div class="experiment-list" id="experimentList">
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <h3>手动备注</h3>
+            <textarea id="noteInput" placeholder="输入备注内容..." rows="3"></textarea>
+            <button class="btn btn-secondary full-width mt-10" id="addNote">添加备注</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <h3>采集统计</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">总采集数</span>
+              <span class="stat-value" id="statTotal">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">异常数</span>
+              <span class="stat-value stat-danger" id="statAnomaly">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">待写入</span>
+              <span class="stat-value" id="statPending">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">连接时长</span>
+              <span class="stat-value" id="statDuration">00:00:00</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="content-area">
+        <div class="data-cards">
+          <div class="data-card ph-card">
+            <div class="card-icon">PH</div>
+            <div class="card-info">
+              <div class="card-label">PH值</div>
+              <div class="card-value" id="phValue">--</div>
+              <div class="card-unit">pH</div>
+            </div>
+            <div class="card-status" id="phStatus">正常</div>
+          </div>
+          <div class="data-card turbidity-card">
+            <div class="card-icon">NTU</div>
+            <div class="card-info">
+              <div class="card-label">浊度</div>
+              <div class="card-value" id="turbidityValue">--</div>
+              <div class="card-unit">NTU</div>
+            </div>
+            <div class="card-status" id="turbidityStatus">正常</div>
+          </div>
+          <div class="data-card do-card">
+            <div class="card-icon">DO</div>
+            <div class="card-info">
+              <div class="card-label">溶解氧</div>
+              <div class="card-value" id="doValue">--</div>
+              <div class="card-unit">mg/L</div>
+            </div>
+            <div class="card-status" id="doStatus">正常</div>
+          </div>
+          <div class="data-card nh3n-card">
+            <div class="card-icon">NH3</div>
+            <div class="card-info">
+              <div class="card-label">氨氮</div>
+              <div class="card-value" id="nh3nValue">--</div>
+              <div class="card-unit">mg/L</div>
+            </div>
+            <div class="card-status" id="nh3nStatus">正常</div>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-header">
+            <h3>实时统计分析</h3>
+            <div class="stats-controls">
+              <select id="statsRange" class="small-select">
+                <option value="10">最近10条</option>
+                <option value="50">最近50条</option>
+                <option value="100" selected>最近100条</option>
+                <option value="500">最近500条</option>
+                <option value="all">全部数据</option>
+              </select>
+              <button class="btn-sm" id="refreshStats">刷新</button>
+            </div>
+          </div>
+          <div class="stats-cards" id="statsCards">
+            <div class="stat-card-mini">
+              <div class="stat-mini-title">PH值</div>
+              <div class="stat-mini-grid">
+                <div><span class="stat-mini-label">均值</span><span class="stat-mini-val" id="phMean">--</span></div>
+                <div><span class="stat-mini-label">极值</span><span class="stat-mini-val" id="phMinMax">--</span></div>
+                <div><span class="stat-mini-label">中值</span><span class="stat-mini-val" id="phMedian">--</span></div>
+                <div><span class="stat-mini-label">趋势</span><span class="stat-mini-val trend-icon" id="phTrend">-</span></div>
+              </div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="stat-mini-title">浊度</div>
+              <div class="stat-mini-grid">
+                <div><span class="stat-mini-label">均值</span><span class="stat-mini-val" id="turbMean">--</span></div>
+                <div><span class="stat-mini-label">极值</span><span class="stat-mini-val" id="turbMinMax">--</span></div>
+                <div><span class="stat-mini-label">中值</span><span class="stat-mini-val" id="turbMedian">--</span></div>
+                <div><span class="stat-mini-label">趋势</span><span class="stat-mini-val trend-icon" id="turbTrend">-</span></div>
+              </div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="stat-mini-title">溶解氧</div>
+              <div class="stat-mini-grid">
+                <div><span class="stat-mini-label">均值</span><span class="stat-mini-val" id="doMean">--</span></div>
+                <div><span class="stat-mini-label">极值</span><span class="stat-mini-val" id="doMinMax">--</span></div>
+                <div><span class="stat-mini-label">中值</span><span class="stat-mini-val" id="doMedian">--</span></div>
+                <div><span class="stat-mini-label">趋势</span><span class="stat-mini-val trend-icon" id="doTrend">-</span></div>
+              </div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="stat-mini-title">氨氮</div>
+              <div class="stat-mini-grid">
+                <div><span class="stat-mini-label">均值</span><span class="stat-mini-val" id="nh3nMean">--</span></div>
+                <div><span class="stat-mini-label">极值</span><span class="stat-mini-val" id="nh3nMinMax">--</span></div>
+                <div><span class="stat-mini-label">中值</span><span class="stat-mini-val" id="nh3nMedian">--</span></div>
+                <div><span class="stat-mini-label">趋势</span><span class="stat-mini-val trend-icon" id="nh3nTrend">-</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-section">
+          <div class="section-header">
+            <h3>实时数据曲线</h3>
+            <div class="chart-controls">
+              <label><input type="checkbox" checked data-param="ph"> PH</label>
+              <label><input type="checkbox" checked data-param="turbidity"> 浊度</label>
+              <label><input type="checkbox" checked data-param="dissolvedOxygen"> 溶解氧</label>
+              <label><input type="checkbox" checked data-param="ammoniaNitrogen"> 氨氮</label>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="dataChart"></canvas>
+          </div>
+        </div>
+
+        <div class="data-table-section">
+          <div class="section-header">
+            <h3>数据记录</h3>
+            <div class="table-controls">
+              <select id="filterInstrument" class="small-select">
+                <option value="">全部仪器</option>
+              </select>
+              <button class="btn-sm" id="refreshTable">刷新</button>
+              <button class="btn-sm btn-primary" id="exportExcel">导出Excel</button>
+              <button class="btn-sm btn-secondary" id="exportPdf">导出PDF</button>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <select id="filterGroup">
+              <option value="">全部分组</option>
+            </select>
+            <select id="filterExperiment">
+              <option value="">全部实验</option>
+            </select>
+            <input type="datetime-local" id="filterStartTime">
+            <span>至</span>
+            <input type="datetime-local" id="filterEndTime">
+            <button class="btn-sm" id="applyFilter">筛选</button>
+          </div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>PH</th>
+                  <th>浊度</th>
+                  <th>溶解氧</th>
+                  <th>氨氮</th>
+                  <th>仪器</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="dataTableBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="notes-section">
+          <div class="section-header">
+            <h3>备注记录</h3>
+          </div>
+          <div class="notes-list" id="notesList">
+            <p class="empty-text">暂无备注</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="experimentModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>新建实验</h3>
+        <button class="close-btn" data-modal="experimentModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>实验名称 *</label>
+          <input type="text" id="expName" placeholder="请输入实验名称">
+        </div>
+        <div class="form-group">
+          <label>检测参数模板</label>
+          <select id="expTemplate">
+          </select>
+        </div>
+        <div class="form-group">
+          <label>关联仪器 (可多选)</label>
+          <div class="checkbox-group" id="expInstruments">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>实验分组</label>
+          <select id="expGroup">
+            <option value="默认组">默认组</option>
+          </select>
+          <input type="text" id="newGroupName" placeholder="或输入新分组名称" class="mt-5">
+        </div>
+        <div class="form-group">
+          <label>实验描述</label>
+          <textarea id="expDescription" rows="3" placeholder="可选：描述实验目的、条件等"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-modal="experimentModal">取消</button>
+        <button class="btn btn-primary" id="createExperiment">创建实验</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="instrumentModal">
+    <div class="modal-content wide">
+      <div class="modal-header">
+        <h3 id="instrumentModalTitle">添加仪器</h3>
+        <button class="close-btn" data-modal="instrumentModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>仪器名称 *</label>
+            <input type="text" id="instName" placeholder="如：PH-200水质检测仪">
+          </div>
+          <div class="form-group">
+            <label>型号</label>
+            <input type="text" id="instModel" placeholder="如：PH-200">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>仪器分组</label>
+            <select id="instGroup">
+            </select>
+            <input type="text" id="newInstGroupName" placeholder="或输入新分组" class="mt-5">
+          </div>
+          <div class="form-group">
+            <label>连接类型</label>
+            <select id="instConnType">
+              <option value="serial">串口</option>
+              <option value="tcp">TCP网口</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>检测参数 (多选)</label>
+          <div class="checkbox-group">
+            <label><input type="checkbox" value="ph" checked> PH值</label>
+            <label><input type="checkbox" value="turbidity" checked> 浊度</label>
+            <label><input type="checkbox" value="dissolvedOxygen" checked> 溶解氧</label>
+            <label><input type="checkbox" value="ammoniaNitrogen" checked> 氨氮</label>
+            <label><input type="checkbox" value="temperature"> 温度</label>
+          </div>
+        </div>
+        <div class="form-row" id="serialConfigSection">
+          <div class="form-group">
+            <label>默认串口</label>
+            <input type="text" id="instSerialPort" placeholder="如：COM3">
+          </div>
+          <div class="form-group">
+            <label>波特率</label>
+            <input type="number" id="instBaudRate" value="9600">
+          </div>
+        </div>
+        <div class="form-row hidden" id="tcpConfigSection">
+          <div class="form-group">
+            <label>IP地址</label>
+            <input type="text" id="instTcpHost" placeholder="192.168.1.100">
+          </div>
+          <div class="form-group">
+            <label>端口</label>
+            <input type="number" id="instTcpPort" value="502">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-modal="instrumentModal">取消</button>
+        <button class="btn btn-primary" id="saveInstrument">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="templateModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="templateModalTitle">创建参数模板</h3>
+        <button class="close-btn" data-modal="templateModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>模板名称 *</label>
+          <input type="text" id="tplName" placeholder="如：饮用水检测标准">
+        </div>
+        <div class="form-group">
+          <label>模板描述</label>
+          <input type="text" id="tplDescription" placeholder="如：GB5749-2006生活饮用水卫生标准">
+        </div>
+        <div class="template-thresholds">
+          <div class="threshold-item">
+            <div class="threshold-title">PH值</div>
+            <div class="threshold-inputs">
+              <div><label>正常最小值</label><input type="number" step="0.1" id="tplPhMin" value="6.5"></div>
+              <div><label>正常最大值</label><input type="number" step="0.1" id="tplPhMax" value="8.5"></div>
+              <div><label>警告最小值</label><input type="number" step="0.1" id="tplPhWarnMin" value="6.0"></div>
+              <div><label>警告最大值</label><input type="number" step="0.1" id="tplPhWarnMax" value="9.0"></div>
+            </div>
+          </div>
+          <div class="threshold-item">
+            <div class="threshold-title">浊度 (NTU)</div>
+            <div class="threshold-inputs">
+              <div><label>正常最大值</label><input type="number" step="0.1" id="tplTurbMax" value="1"></div>
+              <div><label>警告最大值</label><input type="number" step="0.1" id="tplTurbWarnMax" value="3"></div>
+            </div>
+          </div>
+          <div class="threshold-item">
+            <div class="threshold-title">溶解氧 (mg/L)</div>
+            <div class="threshold-inputs">
+              <div><label>正常最小值</label><input type="number" step="0.1" id="tplDoMin" value="5"></div>
+              <div><label>警告最小值</label><input type="number" step="0.1" id="tplDoWarnMin" value="3"></div>
+            </div>
+          </div>
+          <div class="threshold-item">
+            <div class="threshold-title">氨氮 (mg/L)</div>
+            <div class="threshold-inputs">
+              <div><label>正常最大值</label><input type="number" step="0.01" id="tplNh3nMax" value="0.5"></div>
+              <div><label>警告最大值</label><input type="number" step="0.01" id="tplNh3nWarnMax" value="1.0"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-modal="templateModal">取消</button>
+        <button class="btn btn-primary" id="saveTemplate">保存模板</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="node_modules/chart.js/dist/chart.umd.js"></script>
+  <script src="node_modules/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
